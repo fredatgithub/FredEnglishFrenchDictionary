@@ -87,6 +87,8 @@
         <!-- Liste des mots -->
         <CollectionView Grid.Row="1"
                         ItemsSource="{Binding FilteredEntries}"
+                        RemainingItemsThreshold="20"
+                        RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}"
                         SelectionMode="None">
             <CollectionView.Footer>
                 <BoxView HeightRequest="84" Color="Transparent" />

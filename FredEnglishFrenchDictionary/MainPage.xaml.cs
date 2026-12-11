@@ -6,6 +6,7 @@ namespace FredEnglishFrenchDictionary;
 public partial class MainPage : ContentPage
 {
     private readonly MainViewModel _viewModel;
+    private bool _hasLoadedOnce;
 
     public MainPage(MainViewModel viewModel)
     {
@@ -17,7 +18,11 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await _viewModel.LoadEntriesAsync();
+        if (!_hasLoadedOnce)
+        {
+            _hasLoadedOnce = true;
+            await _viewModel.LoadEntriesAsync();
+        }
     }
 
     private void OnEntryCardTapped(object? sender, TappedEventArgs e)

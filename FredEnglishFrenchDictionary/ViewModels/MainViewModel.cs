@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using FredEnglishFrenchDictionary.Models;
 using FredEnglishFrenchDictionary.Pages;
 using FredEnglishFrenchDictionary.Services;
@@ -10,14 +9,18 @@ namespace FredEnglishFrenchDictionary.ViewModels;
 /// </summary>
 public sealed class MainViewModel : BaseViewModel
 {
+    private const int PageSize = 150;
+
     private readonly IDictionaryService _dictionaryService;
     private readonly ISpeechService _speechService;
     private List<DictionaryEntry> _allEntries = [];
+    private List<DictionaryEntry> _filteredResults = [];
+    private CancellationTokenSource? _searchDebounceCts;
     private string _searchQuery = string.Empty;
     private bool _showFavoritesOnly;
     private string _selectedCategoryFilter = DictionaryConstants.AllCategoriesFilter;
     private DictionarySortOrder _sortOrder = DictionarySortOrder.EnglishAlphabetical;
-    private string _summaryText = "Chargement...";
+    private string _summaryText = "Chargement du dictionnaire...";
     private bool _isEmpty;
     private bool _hasActiveFilters;
 
@@ -27,6 +30,7 @@ public sealed class MainViewModel : BaseViewModel
         _speechService = speechService;
 
         LoadCommand = new AsyncRelayCommand(LoadEntriesAsync);
+        LoadMoreCommand = new RelayCommand(LoadMoreEntries);
         AddEntryCommand = new AsyncRelayCommand(NavigateToAddAsync);
         OpenEntryCommand = new AsyncRelayCommand<DictionaryEntry>(NavigateToDetailAsync);
         ToggleFavoriteCommand = new AsyncRelayCommand<DictionaryEntry>(ToggleFavoriteAsync);
@@ -40,7 +44,7 @@ public sealed class MainViewModel : BaseViewModel
         _dictionaryService.DictionaryChanged += OnDictionaryChanged;
     }
 
-    public ObservableCollection<DictionaryEntry> FilteredEntries { get; } = [];
+    public BatchObservableCollection<DictionaryEntry> FilteredEntries { get; } = [];
 
     public IReadOnlyList<string> CategoryFilters => DictionaryConstants.CategoryFilters;
 
@@ -51,7 +55,7 @@ public sealed class MainViewModel : BaseViewModel
         {
             if (SetProperty(ref _searchQuery, value))
             {
-                ApplyFilters();
+                DebouncedApplyFilters();
             }
         }
     }
@@ -123,6 +127,7 @@ public sealed class MainViewModel : BaseViewModel
     }
 
     public AsyncRelayCommand LoadCommand { get; }
+    public RelayCommand LoadMoreCommand { get; }
     public AsyncRelayCommand AddEntryCommand { get; }
     public AsyncRelayCommand<DictionaryEntry> OpenEntryCommand { get; }
     public AsyncRelayCommand<DictionaryEntry> ToggleFavoriteCommand { get; }
@@ -143,7 +148,7 @@ public sealed class MainViewModel : BaseViewModel
         IsBusy = true;
         try
         {
-            var entries = await _dictionaryService.GetAllAsync();
+            var entries = await Task.Run(() => _dictionaryService.GetAllAsync());
             _allEntries = entries.ToList();
             ApplyFilters();
         }
@@ -156,6 +161,31 @@ public sealed class MainViewModel : BaseViewModel
     private void OnDictionaryChanged(object? sender, EventArgs e)
     {
         MainThread.BeginInvokeOnMainThread(async () => await LoadEntriesAsync());
+    }
+
+    private async void DebouncedApplyFilters()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = new CancellationTokenSource();
+        var token = _searchDebounceCts.Token;
+
+        if (!string.IsNullOrEmpty(SearchQuery))
+        {
+            try
+            {
+                await Task.Delay(150, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+
+        if (!token.IsCancellationRequested)
+        {
+            ApplyFilters();
+        }
     }
 
     private void ApplyFilters()
@@ -190,23 +220,29 @@ public sealed class MainViewModel : BaseViewModel
                 .ThenBy(entry => entry.FrenchTranslation, StringComparer.CurrentCultureIgnoreCase)
         };
 
-        var results = query.ToList();
+        _filteredResults = query.ToList();
+        FilteredEntries.ReplaceAll(_filteredResults.Take(PageSize));
 
-        FilteredEntries.Clear();
-        foreach (var item in results)
-        {
-            FilteredEntries.Add(item);
-        }
-
-        IsEmpty = FilteredEntries.Count == 0;
+        IsEmpty = _filteredResults.Count == 0;
         HasActiveFilters = ShowFavoritesOnly
             || !string.IsNullOrWhiteSpace(SearchQuery)
             || !string.Equals(SelectedCategoryFilter, DictionaryConstants.AllCategoriesFilter, StringComparison.OrdinalIgnoreCase);
 
         var favoriteCount = _allEntries.Count(entry => entry.IsFavorite);
         SummaryText = HasActiveFilters
-            ? $"{FilteredEntries.Count} résultat(s) sur {_allEntries.Count} mot(s) • {favoriteCount} favori(s)"
-            : $"{_allEntries.Count} mot(s) dans votre dictionnaire • {favoriteCount} favori(s)";
+            ? $"{_filteredResults.Count:N0} résultat(s) sur {_allEntries.Count:N0} mot(s) • {favoriteCount} favori(s)"
+            : $"{_allEntries.Count:N0} mot(s) dans votre dictionnaire • {favoriteCount} favori(s)";
+    }
+
+    private void LoadMoreEntries()
+    {
+        var loadedCount = FilteredEntries.Count;
+        if (loadedCount >= _filteredResults.Count)
+        {
+            return;
+        }
+
+        FilteredEntries.AddRange(_filteredResults.Skip(loadedCount).Take(PageSize));
     }
 
     private void CycleSortOrder()
@@ -223,6 +259,7 @@ public sealed class MainViewModel : BaseViewModel
 
     private void ClearFilters()
     {
+        _searchDebounceCts?.Cancel();
         _searchQuery = string.Empty;
         _showFavoritesOnly = false;
         _selectedCategoryFilter = DictionaryConstants.AllCategoriesFilter;

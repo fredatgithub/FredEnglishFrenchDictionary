@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FredEnglishFrenchDictionary.Models;
 
 namespace FredEnglishFrenchDictionary.Services;
@@ -10,10 +11,13 @@ namespace FredEnglishFrenchDictionary.Services;
 /// </summary>
 public sealed class JsonDictionaryService : IDictionaryService
 {
+    private const string BundledDictionaryAssetName = "dictionary_en_fr.json";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true
+        WriteIndented = false,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -33,7 +37,7 @@ public sealed class JsonDictionaryService : IDictionaryService
         try
         {
             var entries = await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
-            return entries.Select(CloneEntry).ToList();
+            return entries.ToList();
         }
         finally
         {
@@ -223,13 +227,20 @@ public sealed class JsonDictionaryService : IDictionaryService
                 return validEntries.Count;
             }
 
+            var byId = entries.ToDictionary(e => e.Id);
+            var byWordAndPos = new Dictionary<(string Word, string Pos), DictionaryEntry>();
+            foreach (var entry in entries)
+            {
+                byWordAndPos.TryAdd((entry.EnglishWord.ToLowerInvariant(), entry.PartOfSpeech.ToLowerInvariant()), entry);
+            }
+
             var addedOrUpdated = 0;
             foreach (var item in validEntries)
             {
-                var existing = entries.FirstOrDefault(e =>
-                    e.Id == item.Id ||
-                    (string.Equals(e.EnglishWord, item.EnglishWord, StringComparison.OrdinalIgnoreCase) &&
-                     string.Equals(e.PartOfSpeech, item.PartOfSpeech, StringComparison.OrdinalIgnoreCase)));
+                if (!byId.TryGetValue(item.Id, out var existing))
+                {
+                    byWordAndPos.TryGetValue((item.EnglishWord.ToLowerInvariant(), item.PartOfSpeech.ToLowerInvariant()), out existing);
+                }
 
                 if (existing is not null)
                 {
@@ -240,10 +251,13 @@ public sealed class JsonDictionaryService : IDictionaryService
                     existing.Notes = item.Notes ?? existing.Notes;
                     existing.IsFavorite = existing.IsFavorite || item.IsFavorite;
                     existing.UpdatedAtUtc = DateTime.UtcNow;
+                    existing.CachedSearchText = null;
                 }
                 else
                 {
                     entries.Add(item);
+                    byId[item.Id] = item;
+                    byWordAndPos.TryAdd((item.EnglishWord.ToLowerInvariant(), item.PartOfSpeech.ToLowerInvariant()), item);
                 }
 
                 addedOrUpdated++;
@@ -267,11 +281,36 @@ public sealed class JsonDictionaryService : IDictionaryService
         }
 
         var normalizedQuery = RemoveDiacritics(query.Trim());
-        return ContainsNormalized(entry.EnglishWord, normalizedQuery)
-            || ContainsNormalized(entry.FrenchTranslation, normalizedQuery)
-            || ContainsNormalized(entry.Notes, normalizedQuery)
-            || ContainsNormalized(entry.ExampleEnglish, normalizedQuery)
-            || ContainsNormalized(entry.ExampleFrench, normalizedQuery);
+        var searchIndex = entry.CachedSearchText ??= BuildSearchText(entry);
+        return searchIndex.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string BuildSearchText(DictionaryEntry entry)
+    {
+        var builder = new StringBuilder(64);
+        builder.Append(RemoveDiacritics(entry.EnglishWord));
+        builder.Append('\n');
+        builder.Append(RemoveDiacritics(entry.FrenchTranslation));
+
+        if (!string.IsNullOrWhiteSpace(entry.Notes))
+        {
+            builder.Append('\n');
+            builder.Append(RemoveDiacritics(entry.Notes));
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.ExampleEnglish))
+        {
+            builder.Append('\n');
+            builder.Append(RemoveDiacritics(entry.ExampleEnglish));
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.ExampleFrench))
+        {
+            builder.Append('\n');
+            builder.Append(RemoveDiacritics(entry.ExampleFrench));
+        }
+
+        return builder.ToString();
     }
 
     private async Task<List<DictionaryEntry>> EnsureLoadedAsync(CancellationToken cancellationToken)
@@ -279,6 +318,11 @@ public sealed class JsonDictionaryService : IDictionaryService
         if (_cache is not null)
         {
             return _cache;
+        }
+
+        if (!File.Exists(_storagePath))
+        {
+            await TryCopyBundledDictionaryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (File.Exists(_storagePath))
@@ -304,6 +348,31 @@ public sealed class JsonDictionaryService : IDictionaryService
         return _cache;
     }
 
+    private async Task TryCopyBundledDictionaryAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var bundledStream = await FileSystem.OpenAppPackageFileAsync(BundledDictionaryAssetName).ConfigureAwait(false);
+            var directory = Path.GetDirectoryName(_storagePath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            var tempPath = _storagePath + ".seed";
+            await using (var targetStream = File.Create(tempPath))
+            {
+                await bundledStream.CopyToAsync(targetStream, cancellationToken).ConfigureAwait(false);
+            }
+
+            File.Move(tempPath, _storagePath, overwrite: true);
+        }
+        catch (Exception)
+        {
+            // Fallback sur CreateStarterEntries si l'asset embarqué est indisponible.
+        }
+    }
+
     private async Task PersistAsync(List<DictionaryEntry> entries, CancellationToken cancellationToken)
     {
         var directory = Path.GetDirectoryName(_storagePath);
@@ -325,16 +394,6 @@ public sealed class JsonDictionaryService : IDictionaryService
 
     private static string? NormalizeOptional(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static bool ContainsNormalized(string? source, string normalizedQuery)
-    {
-        if (string.IsNullOrWhiteSpace(source))
-        {
-            return false;
-        }
-
-        return RemoveDiacritics(source).Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase);
-    }
 
     private static string RemoveDiacritics(string text)
     {

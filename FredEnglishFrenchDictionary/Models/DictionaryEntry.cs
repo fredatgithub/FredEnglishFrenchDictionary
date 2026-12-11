@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FredEnglishFrenchDictionary.Models;
 
 /// <summary>
@@ -27,12 +29,19 @@ public sealed class DictionaryEntry
 
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    [JsonIgnore]
+    internal string? CachedSearchText { get; set; }
+
+    [JsonIgnore]
     public bool HasPhonetic => !string.IsNullOrWhiteSpace(Phonetic);
 
+    [JsonIgnore]
     public bool HasExamples => !string.IsNullOrWhiteSpace(ExampleEnglish) || !string.IsNullOrWhiteSpace(ExampleFrench);
 
+    [JsonIgnore]
     public bool HasNotes => !string.IsNullOrWhiteSpace(Notes);
 
+    [JsonIgnore]
     public string FavoriteGlyph => IsFavorite ? "★" : "☆";
 }
 

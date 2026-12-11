@@ -8,6 +8,8 @@ namespace FredEnglishFrenchDictionary.ViewModels;
 /// </summary>
 public sealed class QuizViewModel : BaseViewModel
 {
+    private const int MaxCardsPerSession = 20;
+
     private readonly IDictionaryService _dictionaryService;
     private readonly ISpeechService _speechService;
     private readonly List<DictionaryEntry> _deck = [];
@@ -148,7 +150,7 @@ public sealed class QuizViewModel : BaseViewModel
             var filtered = FavoritesOnly ? all.Where(e => e.IsFavorite).ToList() : all.ToList();
 
             _deck.Clear();
-            _deck.AddRange(filtered.OrderBy(_ => Random.Shared.Next()));
+            _deck.AddRange(filtered.OrderBy(_ => Random.Shared.Next()).Take(MaxCardsPerSession));
             _currentIndex = 0;
             _knownCount = 0;
             IsSessionCompleted = false;
