@@ -1,10 +1,222 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="FredEnglishFrenchDictionary.MainPage">
+             xmlns:models="clr-namespace:FredEnglishFrenchDictionary.Models"
+             xmlns:vm="clr-namespace:FredEnglishFrenchDictionary.ViewModels"
+             x:Class="FredEnglishFrenchDictionary.MainPage"
+             x:DataType="vm:MainViewModel"
+             Title="Dictionnaire EN / FR">
 
-    <ScrollView>
-           
-    </ScrollView>
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Import / Export"
+                     Command="{Binding ShowToolsMenuCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,*"
+          Padding="16,12,16,0"
+          RowSpacing="10">
+
+        <!-- Zone recherche & filtres -->
+        <VerticalStackLayout Grid.Row="0" Spacing="10">
+            <Border StrokeShape="RoundRectangle 14"
+                    Padding="4,0"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
+                    StrokeThickness="0">
+                <SearchBar Placeholder="Rechercher un mot (anglais ou français)..."
+                           Text="{Binding SearchQuery}"
+                           BackgroundColor="Transparent" />
+            </Border>
+
+            <ScrollView Orientation="Horizontal"
+                        HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout Spacing="8">
+                    <Button Text="{Binding FavoritesFilterLabel}"
+                            Command="{Binding ToggleFavoritesFilterCommand}"
+                            HeightRequest="38"
+                            MinimumHeightRequest="38"
+                            Padding="12,6"
+                            FontSize="13"
+                            CornerRadius="19"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Gray900}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+
+                    <Border StrokeShape="RoundRectangle 19"
+                            Padding="10,0"
+                            HeightRequest="38"
+                            StrokeThickness="1"
+                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}">
+                        <Picker Title="Catégorie"
+                                ItemsSource="{Binding CategoryFilters}"
+                                SelectedItem="{Binding SelectedCategoryFilter}"
+                                MinimumHeightRequest="36"
+                                HeightRequest="36"
+                                FontSize="13"
+                                VerticalOptions="Center" />
+                    </Border>
+
+                    <Button Text="{Binding SortOrderLabel}"
+                            Command="{Binding CycleSortOrderCommand}"
+                            HeightRequest="38"
+                            MinimumHeightRequest="38"
+                            Padding="12,6"
+                            FontSize="13"
+                            CornerRadius="19"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+
+                    <Button Text="Réinitialiser"
+                            Command="{Binding ClearFiltersCommand}"
+                            IsVisible="{Binding HasActiveFilters}"
+                            HeightRequest="38"
+                            MinimumHeightRequest="38"
+                            Padding="12,6"
+                            FontSize="13"
+                            CornerRadius="19"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+                </HorizontalStackLayout>
+            </ScrollView>
+
+            <Label Text="{Binding SummaryText}"
+                   FontSize="12"
+                   TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}"
+                   Margin="4,0" />
+        </VerticalStackLayout>
+
+        <!-- Liste des mots -->
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding FilteredEntries}"
+                        SelectionMode="None">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="84" Color="Transparent" />
+            </CollectionView.Footer>
+
+            <CollectionView.EmptyView>
+                <VerticalStackLayout VerticalOptions="Center"
+                                     HorizontalOptions="Center"
+                                     Padding="24"
+                                     Spacing="12">
+                    <Label Text="Aucun mot trouvé"
+                           FontSize="18"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="Ajoutez un nouveau mot avec le bouton + ou modifiez vos filtres de recherche."
+                           FontSize="14"
+                           TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}"
+                           HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:DictionaryEntry">
+                    <SwipeView Margin="0,0,0,10">
+                        <SwipeView.RightItems>
+                            <SwipeItems Mode="Execute">
+                                <SwipeItem Text="Supprimer"
+                                           BackgroundColor="#D32F2F"
+                                           Invoked="OnDeleteSwipeInvoked" />
+                            </SwipeItems>
+                        </SwipeView.RightItems>
+
+                        <Border StrokeShape="RoundRectangle 14"
+                                Padding="14,12"
+                                StrokeThickness="1"
+                                Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnEntryCardTapped" />
+                            </Border.GestureRecognizers>
+
+                            <Grid ColumnDefinitions="*,Auto,Auto"
+                                  RowDefinitions="Auto,Auto,Auto"
+                                  ColumnSpacing="8"
+                                  RowSpacing="4">
+
+                                <HorizontalStackLayout Grid.Row="0" Grid.Column="0"
+                                                       Spacing="8"
+                                                       VerticalOptions="Center">
+                                    <Label Text="{Binding EnglishWord}"
+                                           FontSize="17"
+                                           FontFamily="OpenSansSemibold"
+                                           LineBreakMode="TailTruncation" />
+
+                                    <Border StrokeShape="RoundRectangle 8"
+                                            Padding="6,2"
+                                            StrokeThickness="0"
+                                            VerticalOptions="Center"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Tertiary}}">
+                                        <Label Text="{Binding PartOfSpeech}"
+                                               FontSize="11"
+                                               TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+                                    </Border>
+                                </HorizontalStackLayout>
+
+                                <Label Grid.Row="1" Grid.Column="0"
+                                       Text="{Binding Phonetic}"
+                                       IsVisible="{Binding HasPhonetic}"
+                                       FontSize="12"
+                                       TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}" />
+
+                                <Label Grid.Row="2" Grid.Column="0"
+                                       Text="{Binding FrenchTranslation}"
+                                       FontSize="15"
+                                       TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray200}}"
+                                       LineBreakMode="TailTruncation" />
+
+                                <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
+                                        Text="🔊"
+                                        Clicked="OnSpeakClicked"
+                                        WidthRequest="42"
+                                        HeightRequest="42"
+                                        MinimumWidthRequest="42"
+                                        MinimumHeightRequest="42"
+                                        Padding="0"
+                                        CornerRadius="21"
+                                        VerticalOptions="Center"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray950}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+
+                                <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="2"
+                                        Text="{Binding FavoriteGlyph}"
+                                        Clicked="OnFavoriteClicked"
+                                        WidthRequest="42"
+                                        HeightRequest="42"
+                                        MinimumWidthRequest="42"
+                                        MinimumHeightRequest="42"
+                                        Padding="0"
+                                        FontSize="20"
+                                        CornerRadius="21"
+                                        VerticalOptions="Center"
+                                        BackgroundColor="Transparent"
+                                        TextColor="#F59E0B" />
+                            </Grid>
+                        </Border>
+                    </SwipeView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Bouton flottant d'ajout -->
+        <Button Grid.Row="1"
+                Text="+"
+                FontSize="26"
+                FontFamily="OpenSansSemibold"
+                Command="{Binding AddEntryCommand}"
+                WidthRequest="58"
+                HeightRequest="58"
+                CornerRadius="29"
+                Padding="0"
+                HorizontalOptions="End"
+                VerticalOptions="End"
+                Margin="0,0,4,18">
+            <Button.Shadow>
+                <Shadow Brush="Black"
+                        Offset="0,4"
+                        Radius="10"
+                        Opacity="0.25" />
+            </Button.Shadow>
+        </Button>
+    </Grid>
 
 </ContentPage>
