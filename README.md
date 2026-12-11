@@ -1,1 +1,1 @@
-# FredEnglishFrenchDictionary
+# Fred English French Dictionary
