@@ -12,7 +12,6 @@ public sealed class MainViewModel : BaseViewModel
     private const int PageSize = 150;
 
     private readonly IDictionaryService _dictionaryService;
-    private readonly ISpeechService _speechService;
     private List<DictionaryEntry> _allEntries = [];
     private List<DictionaryEntry> _filteredResults = [];
     private CancellationTokenSource? _searchDebounceCts;
@@ -24,10 +23,9 @@ public sealed class MainViewModel : BaseViewModel
     private bool _isEmpty;
     private bool _hasActiveFilters;
 
-    public MainViewModel(IDictionaryService dictionaryService, ISpeechService speechService)
+    public MainViewModel(IDictionaryService dictionaryService)
     {
         _dictionaryService = dictionaryService;
-        _speechService = speechService;
 
         LoadCommand = new AsyncRelayCommand(LoadEntriesAsync);
         LoadMoreCommand = new RelayCommand(LoadMoreEntries);
@@ -35,7 +33,6 @@ public sealed class MainViewModel : BaseViewModel
         OpenEntryCommand = new AsyncRelayCommand<DictionaryEntry>(NavigateToDetailAsync);
         ToggleFavoriteCommand = new AsyncRelayCommand<DictionaryEntry>(ToggleFavoriteAsync);
         DeleteEntryCommand = new AsyncRelayCommand<DictionaryEntry>(DeleteEntryAsync);
-        SpeakEnglishCommand = new AsyncRelayCommand<DictionaryEntry>(SpeakEnglishAsync);
         CycleSortOrderCommand = new RelayCommand(CycleSortOrder);
         ToggleFavoritesFilterCommand = new RelayCommand(ToggleFavoritesFilter);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
@@ -132,7 +129,6 @@ public sealed class MainViewModel : BaseViewModel
     public AsyncRelayCommand<DictionaryEntry> OpenEntryCommand { get; }
     public AsyncRelayCommand<DictionaryEntry> ToggleFavoriteCommand { get; }
     public AsyncRelayCommand<DictionaryEntry> DeleteEntryCommand { get; }
-    public AsyncRelayCommand<DictionaryEntry> SpeakEnglishCommand { get; }
     public RelayCommand CycleSortOrderCommand { get; }
     public RelayCommand ToggleFavoritesFilterCommand { get; }
     public RelayCommand ClearFiltersCommand { get; }
@@ -310,9 +306,6 @@ public sealed class MainViewModel : BaseViewModel
 
         await _dictionaryService.DeleteAsync(entry.Id);
     }
-
-    private Task SpeakEnglishAsync(DictionaryEntry? entry)
-        => entry is null ? Task.CompletedTask : _speechService.SpeakEnglishAsync(entry.EnglishWord);
 
     private async Task ShowToolsMenuAsync()
     {

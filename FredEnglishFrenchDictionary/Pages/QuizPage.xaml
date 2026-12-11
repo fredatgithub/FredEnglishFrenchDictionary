@@ -71,16 +71,6 @@
                        HorizontalTextAlignment="Center"
                        TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}" />
 
-                <Button Text="🔊 Écouter"
-                        Command="{Binding SpeakPromptCommand}"
-                        HorizontalOptions="Center"
-                        CornerRadius="18"
-                        HeightRequest="38"
-                        MinimumHeightRequest="38"
-                        Padding="14,6"
-                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray950}}"
-                        TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-
                 <!-- Réponse révélée -->
                 <VerticalStackLayout IsVisible="{Binding IsAnswerRevealed}"
                                      Spacing="10"
@@ -105,16 +95,6 @@
                            FontSize="14"
                            HorizontalTextAlignment="Center"
                            TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray200}}" />
-
-                    <Button Text="🔊 Écouter la traduction"
-                            Command="{Binding SpeakAnswerCommand}"
-                            HorizontalOptions="Center"
-                            CornerRadius="18"
-                            HeightRequest="36"
-                            MinimumHeightRequest="36"
-                            Padding="14,6"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Tertiary}}"
-                            TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </Border>

@@ -9,7 +9,6 @@ namespace FredEnglishFrenchDictionary.ViewModels;
 public sealed class EntryEditorViewModel : BaseViewModel, IQueryAttributable
 {
     private readonly IDictionaryService _dictionaryService;
-    private readonly ISpeechService _speechService;
     private Guid? _editingEntryId;
     private string _englishWord = string.Empty;
     private string _frenchTranslation = string.Empty;
@@ -21,16 +20,13 @@ public sealed class EntryEditorViewModel : BaseViewModel, IQueryAttributable
     private bool _isFavorite;
     private string _validationError = string.Empty;
 
-    public EntryEditorViewModel(IDictionaryService dictionaryService, ISpeechService speechService)
+    public EntryEditorViewModel(IDictionaryService dictionaryService)
     {
         _dictionaryService = dictionaryService;
-        _speechService = speechService;
 
         SaveCommand = new AsyncRelayCommand(SaveAsync);
         CancelCommand = new AsyncRelayCommand(() => Shell.Current.GoToAsync(".."));
         DeleteCommand = new AsyncRelayCommand(DeleteAsync);
-        SpeakEnglishCommand = new AsyncRelayCommand(() => _speechService.SpeakEnglishAsync(EnglishWord));
-        SpeakFrenchCommand = new AsyncRelayCommand(() => _speechService.SpeakFrenchAsync(FrenchTranslation));
     }
 
     public IReadOnlyList<string> PartsOfSpeech => DictionaryConstants.PartsOfSpeech;
@@ -116,8 +112,6 @@ public sealed class EntryEditorViewModel : BaseViewModel, IQueryAttributable
     public AsyncRelayCommand SaveCommand { get; }
     public AsyncRelayCommand CancelCommand { get; }
     public AsyncRelayCommand DeleteCommand { get; }
-    public AsyncRelayCommand SpeakEnglishCommand { get; }
-    public AsyncRelayCommand SpeakFrenchCommand { get; }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {

@@ -33,14 +33,6 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void OnSpeakClicked(object? sender, EventArgs e)
-    {
-        if (sender is BindableObject { BindingContext: DictionaryEntry entry })
-        {
-            _viewModel.SpeakEnglishCommand.Execute(entry);
-        }
-    }
-
     private void OnFavoriteClicked(object? sender, EventArgs e)
     {
         if (sender is BindableObject { BindingContext: DictionaryEntry entry })

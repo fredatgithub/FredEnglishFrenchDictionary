@@ -10,19 +10,13 @@ namespace FredEnglishFrenchDictionary.ViewModels;
 public sealed class EntryDetailViewModel : BaseViewModel, IQueryAttributable
 {
     private readonly IDictionaryService _dictionaryService;
-    private readonly ISpeechService _speechService;
     private Guid _entryId;
     private DictionaryEntry? _entry;
 
-    public EntryDetailViewModel(IDictionaryService dictionaryService, ISpeechService speechService)
+    public EntryDetailViewModel(IDictionaryService dictionaryService)
     {
         _dictionaryService = dictionaryService;
-        _speechService = speechService;
 
-        SpeakEnglishCommand = new AsyncRelayCommand(() =>
-            Entry is null ? Task.CompletedTask : _speechService.SpeakEnglishAsync(Entry.EnglishWord));
-        SpeakFrenchCommand = new AsyncRelayCommand(() =>
-            Entry is null ? Task.CompletedTask : _speechService.SpeakFrenchAsync(Entry.FrenchTranslation));
         ToggleFavoriteCommand = new AsyncRelayCommand(ToggleFavoriteAsync);
         EditCommand = new AsyncRelayCommand(EditEntryAsync);
         DeleteCommand = new AsyncRelayCommand(DeleteEntryAsync);
@@ -42,8 +36,6 @@ public sealed class EntryDetailViewModel : BaseViewModel, IQueryAttributable
 
     public string FavoriteButtonText => Entry?.IsFavorite == true ? "★ Retirer des favoris" : "☆ Ajouter aux favoris";
 
-    public AsyncRelayCommand SpeakEnglishCommand { get; }
-    public AsyncRelayCommand SpeakFrenchCommand { get; }
     public AsyncRelayCommand ToggleFavoriteCommand { get; }
     public AsyncRelayCommand EditCommand { get; }
     public AsyncRelayCommand DeleteCommand { get; }

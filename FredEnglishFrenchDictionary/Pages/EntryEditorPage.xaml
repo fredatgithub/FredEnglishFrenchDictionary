@@ -29,44 +29,24 @@
                     <Label Text="Mot anglais *"
                            FontSize="13"
                            FontFamily="OpenSansSemibold" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Border Grid.Column="0"
-                                StrokeShape="RoundRectangle 10"
-                                Padding="10,2"
-                                Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
-                            <Entry Placeholder="ex: serendipity"
-                                   PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}"
-                                   Text="{Binding EnglishWord}" />
-                        </Border>
-                        <Button Grid.Column="1"
-                                Text="🔊"
-                                Command="{Binding SpeakEnglishCommand}"
-                                WidthRequest="44"
-                                Padding="0"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray950}}"
-                                TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-                    </Grid>
+                    <Border StrokeShape="RoundRectangle 10"
+                            Padding="10,2"
+                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
+                        <Entry Placeholder="ex: serendipity"
+                               PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}"
+                               Text="{Binding EnglishWord}" />
+                    </Border>
 
                     <Label Text="Traduction française *"
                            FontSize="13"
                            FontFamily="OpenSansSemibold" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Border Grid.Column="0"
-                                StrokeShape="RoundRectangle 10"
-                                Padding="10,2"
-                                Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
-                            <Entry Placeholder="ex: heureux hasard"
-                                   PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}"
-                                   Text="{Binding FrenchTranslation}" />
-                        </Border>
-                        <Button Grid.Column="1"
-                                Text="🔊"
-                                Command="{Binding SpeakFrenchCommand}"
-                                WidthRequest="44"
-                                Padding="0"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray950}}"
-                                TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-                    </Grid>
+                    <Border StrokeShape="RoundRectangle 10"
+                            Padding="10,2"
+                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
+                        <Entry Placeholder="ex: heureux hasard"
+                               PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}"
+                               Text="{Binding FrenchTranslation}" />
+                    </Border>
 
                     <Label Text="Catégorie grammaticale"
                            FontSize="13"

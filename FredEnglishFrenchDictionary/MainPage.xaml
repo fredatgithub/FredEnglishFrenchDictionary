@@ -130,7 +130,7 @@
                                 <TapGestureRecognizer Tapped="OnEntryCardTapped" />
                             </Border.GestureRecognizers>
 
-                            <Grid ColumnDefinitions="*,Auto,Auto"
+                            <Grid ColumnDefinitions="*,Auto"
                                   RowDefinitions="Auto,Auto,Auto"
                                   ColumnSpacing="8"
                                   RowSpacing="4">
@@ -167,19 +167,6 @@
                                        LineBreakMode="TailTruncation" />
 
                                 <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
-                                        Text="🔊"
-                                        Clicked="OnSpeakClicked"
-                                        WidthRequest="42"
-                                        HeightRequest="42"
-                                        MinimumWidthRequest="42"
-                                        MinimumHeightRequest="42"
-                                        Padding="0"
-                                        CornerRadius="21"
-                                        VerticalOptions="Center"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray950}}"
-                                        TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-
-                                <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="2"
                                         Text="{Binding FavoriteGlyph}"
                                         Clicked="OnFavoriteClicked"
                                         WidthRequest="42"

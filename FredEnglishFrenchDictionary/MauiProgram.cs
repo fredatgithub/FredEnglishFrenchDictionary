@@ -19,7 +19,6 @@ public static class MauiProgram
             });
 
         builder.Services.AddSingleton<IDictionaryService, JsonDictionaryService>();
-        builder.Services.AddSingleton<ISpeechService, MauiSpeechService>();
 
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainPage>();

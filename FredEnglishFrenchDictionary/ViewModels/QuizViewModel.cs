@@ -11,7 +11,6 @@ public sealed class QuizViewModel : BaseViewModel
     private const int MaxCardsPerSession = 20;
 
     private readonly IDictionaryService _dictionaryService;
-    private readonly ISpeechService _speechService;
     private readonly List<DictionaryEntry> _deck = [];
     private int _currentIndex;
     private int _knownCount;
@@ -20,10 +19,9 @@ public sealed class QuizViewModel : BaseViewModel
     private bool _englishToFrench = true;
     private bool _isSessionCompleted;
 
-    public QuizViewModel(IDictionaryService dictionaryService, ISpeechService speechService)
+    public QuizViewModel(IDictionaryService dictionaryService)
     {
         _dictionaryService = dictionaryService;
-        _speechService = speechService;
 
         RevealAnswerCommand = new RelayCommand(RevealAnswer, () => CurrentCard is not null && !IsAnswerRevealed);
         MarkKnownCommand = new RelayCommand(() => AdvanceCard(known: true), () => CurrentCard is not null && IsAnswerRevealed);
@@ -31,8 +29,6 @@ public sealed class QuizViewModel : BaseViewModel
         RestartQuizCommand = new AsyncRelayCommand(StartQuizAsync);
         ToggleDirectionCommand = new AsyncRelayCommand(ToggleDirectionAsync);
         ToggleFavoritesOnlyCommand = new AsyncRelayCommand(ToggleFavoritesOnlyAsync);
-        SpeakPromptCommand = new AsyncRelayCommand(SpeakPromptAsync);
-        SpeakAnswerCommand = new AsyncRelayCommand(SpeakAnswerAsync);
     }
 
     public DictionaryEntry? CurrentCard => _currentIndex >= 0 && _currentIndex < _deck.Count ? _deck[_currentIndex] : null;
@@ -138,8 +134,6 @@ public sealed class QuizViewModel : BaseViewModel
     public AsyncRelayCommand RestartQuizCommand { get; }
     public AsyncRelayCommand ToggleDirectionCommand { get; }
     public AsyncRelayCommand ToggleFavoritesOnlyCommand { get; }
-    public AsyncRelayCommand SpeakPromptCommand { get; }
-    public AsyncRelayCommand SpeakAnswerCommand { get; }
 
     public async Task StartQuizAsync()
     {
@@ -202,30 +196,6 @@ public sealed class QuizViewModel : BaseViewModel
     {
         FavoritesOnly = !FavoritesOnly;
         await StartQuizAsync();
-    }
-
-    private Task SpeakPromptAsync()
-    {
-        if (CurrentCard is null)
-        {
-            return Task.CompletedTask;
-        }
-
-        return EnglishToFrench
-            ? _speechService.SpeakEnglishAsync(CurrentCard.EnglishWord)
-            : _speechService.SpeakFrenchAsync(CurrentCard.FrenchTranslation);
-    }
-
-    private Task SpeakAnswerAsync()
-    {
-        if (CurrentCard is null)
-        {
-            return Task.CompletedTask;
-        }
-
-        return EnglishToFrench
-            ? _speechService.SpeakFrenchAsync(CurrentCard.FrenchTranslation)
-            : _speechService.SpeakEnglishAsync(CurrentCard.EnglishWord);
     }
 
     private void NotifyCardProperties()
