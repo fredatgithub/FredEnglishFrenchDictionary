@@ -316,6 +316,7 @@ public sealed class MainViewModel : BaseViewModel
 
     private async Task ShowToolsMenuAsync()
     {
+        const string loadBundledAction = "Charger le dictionnaire intégré (63 000+ mots)";
         const string exportAction = "Exporter le dictionnaire (JSON)";
         const string importMergeAction = "Importer et fusionner (JSON)";
         const string importReplaceAction = "Importer et remplacer (JSON)";
@@ -324,12 +325,16 @@ public sealed class MainViewModel : BaseViewModel
             "Sauvegarde & Import",
             "Fermer",
             null,
+            loadBundledAction,
             exportAction,
             importMergeAction,
             importReplaceAction);
 
         switch (choice)
         {
+            case loadBundledAction:
+                await LoadBundledDictionaryAsync();
+                break;
             case exportAction:
                 await ExportDictionaryAsync();
                 break;
@@ -339,6 +344,24 @@ public sealed class MainViewModel : BaseViewModel
             case importReplaceAction:
                 await ImportDictionaryAsync(replaceExisting: true);
                 break;
+        }
+    }
+
+    private async Task LoadBundledDictionaryAsync()
+    {
+        try
+        {
+            var added = await _dictionaryService.MergeBundledDictionaryAsync();
+            await Shell.Current.DisplayAlert(
+                "Dictionnaire intégré",
+                added > 0
+                    ? $"{added:N0} entrée(s) ajoutée(s) à votre dictionnaire."
+                    : "Toutes les entrées du dictionnaire intégré sont déjà présentes.",
+                "OK");
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Erreur", ex.Message, "OK");
         }
     }
 

@@ -22,11 +22,13 @@ public sealed class JsonDictionaryService : IDictionaryService
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _storagePath;
+    private readonly string _bundledSeedMarkerPath;
     private List<DictionaryEntry>? _cache;
 
     public JsonDictionaryService()
     {
         _storagePath = Path.Combine(FileSystem.AppDataDirectory, "dictionary_en_fr.json");
+        _bundledSeedMarkerPath = Path.Combine(FileSystem.AppDataDirectory, "dictionary_en_fr.v1.seeded");
     }
 
     public event EventHandler? DictionaryChanged;
@@ -273,6 +275,35 @@ public sealed class JsonDictionaryService : IDictionaryService
         }
     }
 
+    public async Task<int> MergeBundledDictionaryAsync(CancellationToken cancellationToken = default)
+    {
+        await using var bundledStream = await FileSystem.OpenAppPackageFileAsync(BundledDictionaryAssetName).ConfigureAwait(false);
+        var bundled = await JsonSerializer.DeserializeAsync<List<DictionaryEntry>>(bundledStream, JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (bundled is null || bundled.Count == 0)
+        {
+            return 0;
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var entries = await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
+            var added = MergeMissingEntries(entries, bundled);
+            if (added > 0)
+            {
+                await PersistAsync(entries, cancellationToken).ConfigureAwait(false);
+                OnDictionaryChanged();
+            }
+
+            await MarkBundledSeededAsync(cancellationToken).ConfigureAwait(false);
+            return added;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public static bool MatchesSearch(DictionaryEntry entry, string? query)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -322,7 +353,11 @@ public sealed class JsonDictionaryService : IDictionaryService
 
         if (!File.Exists(_storagePath))
         {
-            await TryCopyBundledDictionaryAsync(cancellationToken).ConfigureAwait(false);
+            var copied = await TryCopyBundledDictionaryAsync(cancellationToken).ConfigureAwait(false);
+            if (copied)
+            {
+                await MarkBundledSeededAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
 
         if (File.Exists(_storagePath))
@@ -333,6 +368,11 @@ public sealed class JsonDictionaryService : IDictionaryService
                 var loaded = await JsonSerializer.DeserializeAsync<List<DictionaryEntry>>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
                 if (loaded is not null)
                 {
+                    if (!File.Exists(_bundledSeedMarkerPath))
+                    {
+                        await TryMergeBundledOnUpgradeAsync(loaded, cancellationToken).ConfigureAwait(false);
+                    }
+
                     _cache = loaded;
                     return _cache;
                 }
@@ -348,7 +388,7 @@ public sealed class JsonDictionaryService : IDictionaryService
         return _cache;
     }
 
-    private async Task TryCopyBundledDictionaryAsync(CancellationToken cancellationToken)
+    private async Task<bool> TryCopyBundledDictionaryAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -366,11 +406,83 @@ public sealed class JsonDictionaryService : IDictionaryService
             }
 
             File.Move(tempPath, _storagePath, overwrite: true);
+            return true;
         }
         catch (Exception)
         {
             // Fallback sur CreateStarterEntries si l'asset embarqué est indisponible.
+            return false;
         }
+    }
+
+    private async Task TryMergeBundledOnUpgradeAsync(List<DictionaryEntry> existingEntries, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var bundledStream = await FileSystem.OpenAppPackageFileAsync(BundledDictionaryAssetName).ConfigureAwait(false);
+            var bundled = await JsonSerializer.DeserializeAsync<List<DictionaryEntry>>(bundledStream, JsonOptions, cancellationToken).ConfigureAwait(false);
+            if (bundled is null || bundled.Count == 0)
+            {
+                return;
+            }
+
+            var added = MergeMissingEntries(existingEntries, bundled);
+            if (added > 0)
+            {
+                await PersistAsync(existingEntries, cancellationToken).ConfigureAwait(false);
+            }
+
+            await MarkBundledSeededAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Si l'asset embarqué est indisponible, on réessaiera au prochain démarrage.
+        }
+    }
+
+    private static int MergeMissingEntries(List<DictionaryEntry> existingEntries, IEnumerable<DictionaryEntry> incoming)
+    {
+        var existingIds = existingEntries.Select(e => e.Id).ToHashSet();
+        var existingKeys = new HashSet<(string Word, string Pos)>();
+        foreach (var entry in existingEntries)
+        {
+            var existingWord = (entry.EnglishWord ?? string.Empty).Trim().ToLowerInvariant();
+            var existingPos = (entry.PartOfSpeech ?? DictionaryConstants.DefaultPartOfSpeech).Trim().ToLowerInvariant();
+            existingKeys.Add((existingWord, existingPos));
+        }
+
+        var added = 0;
+        foreach (var item in incoming)
+        {
+            if (string.IsNullOrWhiteSpace(item.EnglishWord) || string.IsNullOrWhiteSpace(item.FrenchTranslation))
+            {
+                continue;
+            }
+
+            var key = (item.EnglishWord.Trim().ToLowerInvariant(), (item.PartOfSpeech ?? DictionaryConstants.DefaultPartOfSpeech).Trim().ToLowerInvariant());
+            if (existingIds.Contains(item.Id) || existingKeys.Contains(key))
+            {
+                continue;
+            }
+
+            existingEntries.Add(item);
+            existingIds.Add(item.Id);
+            existingKeys.Add(key);
+            added++;
+        }
+
+        return added;
+    }
+
+    private async Task MarkBundledSeededAsync(CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(_bundledSeedMarkerPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        await File.WriteAllTextAsync(_bundledSeedMarkerPath, "1", cancellationToken).ConfigureAwait(false);
     }
 
     private async Task PersistAsync(List<DictionaryEntry> entries, CancellationToken cancellationToken)

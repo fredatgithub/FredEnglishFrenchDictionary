@@ -22,4 +22,6 @@ public interface IDictionaryService
     Task<string> ExportToJsonFileAsync(CancellationToken cancellationToken = default);
 
     Task<int> ImportFromJsonStreamAsync(Stream stream, bool replaceExisting, CancellationToken cancellationToken = default);
+
+    Task<int> MergeBundledDictionaryAsync(CancellationToken cancellationToken = default);
 }
